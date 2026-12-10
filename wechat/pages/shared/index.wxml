@@ -1,0 +1,4 @@
+<view class="wrap-page"><text class="eyebrow">WALKWALK</text><text class="title">朋友走过的一段路</text>
+<block wx:if="{{valid}}"><map id="sharedmap" latitude="{{lat}}" longitude="{{lng}}" scale="15" polyline="{{lines}}"/><text class="muted label">微信内置地图 · 对方已隐藏起终点附近的位置。</text></block>
+<text wx:else class="muted label">这个分享没有可查看的路线。</text>
+<button class="primary" bindtap="start">去记录自己的散步</button></view>

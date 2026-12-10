@@ -1,0 +1,78 @@
+<view class="frame">
+ <view class="brand"><image src="/assets/walk.png" mode="aspectFit" aria-hidden="true"/><view><text class="word">WalkWalk</text><text class="muted caption">城市散步地图</text></view></view>
+ <view class="heading" wx:if="{{tab === 'map'}}"><text class="eyebrow">CITY WALK JOURNAL</text><text class="headline">走过的路，
+都留下一点颜色。</text></view>
+ <view class="heading" wx:else><text class="eyebrow">MY FOOTSTEPS</text><text class="headline">你走过的城市。</text></view>
+ <block wx:if="{{tab === 'map'}}">
+  <view class="card">
+   <map id="citymap" latitude="{{lat}}" longitude="{{lng}}" scale="14" polyline="{{lines}}" markers="{{markers}}" enable-rotate="{{false}}" style="width:100%;height:408rpx;" />
+   <view class="cardfoot"><view><text class="source">微信内置地图</text><text class="title">{{title}}</text><text class="muted caption">{{subtitle}}</text></view><view class="distance"><text class="number">{{km}}</text><text class="muted caption">公里</text></view></view>
+  </view>
+  <view class="controls">
+   <button wx:if="{{phase === 'idle'}}" class="primary" bindtap="first">↗ 开始散步</button>
+   <button wx:elif="{{phase === 'draft'}}" class="primary" bindtap="editDraft">继续写途记</button>
+   <block wx:else>
+    <text class="status">{{status}}</text>
+    <view class="row">
+     <button wx:if="{{phase === 'paused'}}" class="secondary" bindtap="resume">继续录制</button>
+     <button wx:else class="secondary" bindtap="pause">暂停</button>
+     <button class="secondary" wx:if="{{phase === 'recording'}}" disabled="{{!pinReady}}" bindtap="openPin">＋ 标记</button>
+     <button class="primary" bindtap="end">结束并记一笔</button>
+    </view>
+    <button class="plain" wx:if="{{phase === 'paused'}}" bindtap="locationSettings">打开定位权限设置</button>
+   </block>
+   <view class="row">
+    <button wx:if="{{phase === 'idle' && !count}}" class="plain" bindtap="showDemo">{{picked ? '退出示例' : '先看示例'}}</button>
+    <button wx:if="{{phase === 'idle' && picked && count}}" class="plain" bindtap="all">查看全部足迹</button>
+    <button wx:if="{{hasAmap && phase === 'idle' && (picked || count)}}" class="plain" bindtap="amapSnapshot">高德静态预览</button>
+   </view>
+   <text class="muted caption">只在前台录制。离开小程序后暂停，回来可续录。</text>
+  </view>
+ </block>
+ <block wx:else>
+  <view class="stats"><view class="number">{{count}}</view><text class="muted">次本地散步</text></view>
+  <view class="empty muted" wx:if="{{!walks.length}}">还没有足迹。从第一次散步开始吧。</view>
+  <view class="diary" wx:for="{{walks}}" wx:key="id">
+   <button class="diary-button" data-id="{{item.id}}" bindtap="openDetail"><view><text class="strong">{{item.title}}</text><text class="caption muted">{{item.label}}</text></view><text>↗</text></button>
+  </view>
+ </block>
+ <view class="navigation row">
+  <button class="{{tab === 'map' ? 'active' : 'plain'}}" data-tab="map" bindtap="setTab">⌖ 地图</button>
+  <button class="{{tab === 'history' ? 'active' : 'plain'}}" data-tab="history" bindtap="setTab">▤ 足迹</button>
+ </view>
+ <text class="muted footer caption">足迹保存在本机，不与网页版自动同步。</text>
+</view>
+
+<view wx:if="{{editor}}" class="scrim" catchtouchmove="noop"><view class="sheet">
+ <text class="eyebrow">WALK NOTE</text><text class="title">记下这一程</text>
+ <input aria-label="标题" maxlength="48" placeholder="例如：下班后绕了一点远路" data-field="entryTitle" bindinput="editInput" value="{{entryTitle}}"/>
+ <textarea aria-label="途记" maxlength="1000" placeholder="一个路口、一间小店、今天的心情……" data-field="note" bindinput="editInput" value="{{note}}"/>
+ <view class="row"><button class="secondary" bindtap="editorClose">稍后</button><button class="primary" bindtap="save">保存</button></view>
+ <button wx:if="{{phase === 'draft'}}" class="plain danger" bindtap="discard">放弃草稿</button>
+</view></view>
+<view wx:if="{{pin}}" class="scrim"><view class="sheet">
+ <text class="eyebrow">PIN</text><text class="title">在这里留个标记</text><input aria-label="标记内容" maxlength="100" bindinput="pinInput" value="{{pinText}}" placeholder="我想再来这儿……"/>
+ <view class="row"><button class="secondary" bindtap="pinClose">取消</button><button class="primary" bindtap="pinSave">保存标记</button></view>
+</view></view>
+<view wx:if="{{detail}}" class="scrim"><view class="sheet">
+ <text class="eyebrow">WALK NOTE</text><text class="title">{{detailTitle}}</text><text class="note">{{detailNote}}</text>
+ <text class="caption muted" wx:for="{{detailPins}}" wx:key="index">⌖ {{item.text}}</text>
+ <view class="row wrap"><button class="primary" disabled="{{!canRoute}}" bindtap="showRoute">看路线</button><button class="secondary" bindtap="prepareShare">微信分享</button><button class="secondary" bindtap="editSaved">编辑</button></view>
+ <view class="row"><button class="plain danger" bindtap="remove">删除</button><button class="plain" bindtap="closeDetail">关闭</button></view>
+</view></view>
+<view wx:if="{{share}}" class="scrim"><view class="sheet">
+ <text class="eyebrow">SHARE</text><text class="title">把这段路分享给朋友</text>
+ <text class="muted note" wx:if="{{canShareRoute}}">路线卡片保留简化的位置。已隐藏起终点附近 150 米，不含途记、时间和沿途标记。收到卡片的人可查看保留下来的位置。</text>
+ <text class="muted note" wx:else>隐藏起终点后路线太短。现在只能分享 WalkWalk 的入口，不会发送坐标。</text>
+ <view class="row"><button class="secondary" bindtap="closeShare">取消</button><button class="primary" open-type="share">{{canShareRoute ? '分享路线卡片' : '分享小程序'}}</button></view>
+</view></view>
+<view wx:if="{{privacy}}" class="scrim"><view class="sheet">
+ <text class="eyebrow">PRIVACY</text><text class="title">为什么需要位置？</text><text class="muted note">只有你点开始并同意后，才在前台获取位置并描画轨迹。足迹默认只存在本机；你可随时暂停或删除。</text>
+ <button class="plain" bindtap="privacyPolicy">查看小程序隐私保护指引</button>
+ <view class="row"><button class="secondary" bindtap="privacyDeny">暂不同意</button><button id="privacy-agree" class="primary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="privacyAgree">同意并继续</button></view>
+</view></view>
+<view wx:if="{{showAmap}}" class="scrim"><view class="sheet">
+ <text class="eyebrow">AMAP</text><text class="title">高德静态路线预览</text>
+ <image class="amap-image" src="{{amapPath}}" mode="widthFix" binderror="failAmap"/>
+ <button class="secondary" bindtap="closeAmap">关闭</button>
+</view></view>
