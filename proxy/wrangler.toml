@@ -1,0 +1,16 @@
+name = "walkwalk-amap"
+main = "wechat-static.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[[ratelimits]]
+name = "WX_SNAPSHOT_LIMIT"
+namespace_id = "816101"
+
+  [ratelimits.simple]
+  limit = 12
+  period = 60
