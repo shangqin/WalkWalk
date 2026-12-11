@@ -82,3 +82,22 @@ test('AMap snapshot sets a bounded viewport and returns only sanitized upstream 
   assert.equal(ans.status,502);assert.equal(await ans.text(),'AMap API error 10005');assert.match(ans.headers.get('cache-control'),/no-store/);
  }finally{global.fetch=before}
 });
+test('AMap proxy distinguishes limiter failures, connection failures and redirects without leaking secrets',async()=>{
+ const {default:worker}=await import('../../proxy/wechat-static.js');
+ const req=new Request('https://example.com/amap/snapshot?r='+geo.encodeShare(geo.demo()));
+ const before=global.fetch, env={AMAP_STATIC_KEY:'do-not-disclose',WX_SNAPSHOT_LIMIT:{limit:async()=>({success:true})}};
+ try{
+  global.fetch=async ()=>{throw new Error('do-not-disclose')};
+  const limited=await worker.fetch(req,{...env,WX_SNAPSHOT_LIMIT:{limit:async()=>{throw new Error('do-not-disclose')}}});
+  assert.equal(limited.status,503);assert.equal(await limited.text(),'Snapshot rate limiter unavailable');
+  const unreachable=await worker.fetch(req,env);
+  assert.equal(unreachable.status,502);assert.equal(await unreachable.text(),'AMap connection failed');
+  global.fetch=async (_,options)=>{
+   assert.equal(options.redirect,'manual');assert.equal(options.cache,'no-store');
+   return new Response(null,{status:302,headers:{location:'https://other.example/?key=do-not-disclose'}});
+  };
+  const redirect=await worker.fetch(req,env);
+  assert.equal(redirect.status,502);assert.equal(await redirect.text(),'AMap redirected (HTTP 302)');
+  assert.equal(redirect.headers.get('location'),null);
+ }finally{global.fetch=before}
+});

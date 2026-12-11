@@ -41,10 +41,12 @@ export default {async fetch(request,env){
  if(request.method!=='GET'||url.pathname!=='/amap/snapshot')return reply('Not found',404);
  if(!env.AMAP_STATIC_KEY||!env.WX_SNAPSHOT_LIMIT)return reply('Not configured',503);
  const segments=parseRoute(url.searchParams.get('r'));if(!segments)return reply('Invalid route',400);
+ const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+ let limit;
+ try {limit=await env.WX_SNAPSHOT_LIMIT.limit({key:ip});}
+ catch {return reply('Snapshot rate limiter unavailable',503);}
+ if(!limit?.success)return reply('Too many requests',429);
  try{
-  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
-  const limit=await env.WX_SNAPSHOT_LIMIT.limit({key:ip});
-  if(!limit.success)return reply('Too many requests',429);
   const upstream=new URL('https://restapi.amap.com/v3/staticmap');
   const map=viewport(segments);
   upstream.searchParams.set('location',map.location);upstream.searchParams.set('zoom',map.zoom);
@@ -52,9 +54,10 @@ export default {async fetch(request,env){
   upstream.searchParams.set('paths',segments.map(s=>'7,0xB04D31,1,,:'
    +s.map(p=>p.lng.toFixed(5)+','+p.lat.toFixed(5)).join(';')).join('|'));
   upstream.searchParams.set('key',env.AMAP_STATIC_KEY);
-  const response=await fetch(upstream,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+  const response=await fetch(upstream,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(response.status>=300&&response.status<400)return reply('AMap redirected (HTTP '+response.status+')',502);
   const type=response.headers.get('Content-Type')||'';
   if(!response.ok||!/^image\/(png|jpeg)(?:;|$)/i.test(type))return upstreamError(response,type);
   return reply(response.body,200,type);
- }catch(e){return reply(e?.name==='TimeoutError'?'AMap request timed out':'AMap request could not complete',502)}
+ }catch(e){return reply(e?.name==='TimeoutError'||e?.name==='AbortError'?'AMap request timed out':'AMap connection failed',502)}
 }};
