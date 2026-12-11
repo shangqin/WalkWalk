@@ -1,3 +1,2 @@
-// Optional HTTPS endpoint for an official AMap static route snapshot.
-// No API key or secret belongs here. Leave blank until approved and deployed.
-module.exports={amapSnapshotEndpoint:''};
+// Set only the CloudBase environment ID in your private checkout. The Key stays in the cloud function.
+module.exports={amapCloudEnv:'',amapSnapshotEndpoint:''};

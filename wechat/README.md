@@ -12,6 +12,7 @@
 ## 地图提供方
 
 - 可交互轨迹采用微信原生 `map` 组件及其底图，坐标 GCJ-02，并非高德街道底图。根据[高德官方说明](https://lbs.amap.com/faq/other-interface/amap-applets/create-project/66485)，微信的原生地图与覆盖物由平台组件呈现。
+- 微信云开发固定示例的部署与真机验收见 [CLOUDBASE.md](CLOUDBASE.md)。该方式不经 Cloudflare，不上传真实足迹。
 - 可额外开通[高德静态路线图](https://lbs.amap.com/api/wx/guide/create-map/static-map)。`../proxy/wechat-static.js` 是可选 Cloudflare Worker，配置单独的高德 Web 服务 Key 到服务端变量 `AMAP_STATIC_KEY`，配置 Cloudflare 速率限制绑定 `WX_SNAPSHOT_LIMIT` 和账号侧调用上限，禁用请求日志/追踪，配置微信要求的 HTTPS 域名。在 `lib/config.js` 填 HTTPS URL（例路径 `/amap/snapshot`），则设置入口可用。没有部署代理或配置密钥时，入口默认隐藏。不应在开发工具中禁用域名验证后把结果当上线验收。
 - 用户明确请求后才发送用于高德静态预览的简化坐标，和分享一样不含途记、标记、时间戳。服务端最多画四段；断点不连线。所有路线卡片都省略时间、标签、标题与私人途记；保存/转发卡片后无法撤回已经传出的坐标。
 - 如果微信内必须全程用动态高德底图，另评估主体是否能开通 WebView 与自有 HTTPS 业务域名、审核能力，并把经授权的高德网页作为独立组件。不能用微信原生地图假装是高德。

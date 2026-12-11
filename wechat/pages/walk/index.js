@@ -1,5 +1,6 @@
 const geo=require('../../lib/geo');
 const store=require('../../lib/storage');
+const amapCloud=require('../../lib/amap-cloud');
 const {amapSnapshotEndpoint}=require('../../lib/config');
 const startCenter={lat:31.2304,lng:121.4737};
 const km=distance=>(distance/1000).toFixed(2);
@@ -8,7 +9,7 @@ const toast=title=>wx.showToast({title,icon:'none'});
 const confirm=(title,content,callback)=>wx.showModal({title,content,success:r=>{if(r.confirm)callback()}});
 
 Page({
- data:{tab:'map',lat:startCenter.lat,lng:startCenter.lng,lines:[],markers:[],count:0,km:'0.00',walks:[],title:'足迹地图',subtitle:'开始一次没有目的地的散步。',phase:'idle',status:'',editor:false,note:'',entryTitle:'',pin:false,pinText:'',pinReady:false,detail:false,share:false,canShareRoute:false,privacy:false,hasAmap:!!amapSnapshotEndpoint,showAmap:false,amapPath:''},
+ data:{tab:'map',lat:startCenter.lat,lng:startCenter.lng,lines:[],markers:[],count:0,km:'0.00',walks:[],title:'足迹地图',subtitle:'开始一次没有目的地的散步。',phase:'idle',status:'',editor:false,note:'',entryTitle:'',pin:false,pinText:'',pinReady:false,detail:false,share:false,canShareRoute:false,privacy:false,hasAmap:!!amapSnapshotEndpoint,showAmap:false,amapPath:'',amapLoading:false,amapError:'',hasAmapCloud:false},
  onLoad(){
   this.alive=true;this.visible=true;this.epoch=0;this.ready=false;this.lastPaint=0;
   if(wx.onNeedPrivacyAuthorization){
@@ -17,11 +18,12 @@ Page({
   }
   try{this.walks=store.list();this.current=store.readDraft();this.current?this.setData({phase:this.current.endedAt?'draft':'paused',status:'已恢复草稿'}):null;this.ready=true;}
   catch(e){this.walks=[];this.setData({status:'无法读取本地存储。'})}
-  this.paint(true);
+  this.setData({hasAmapCloud:amapCloud.ready()});this.paint(true);
  },
  onReady(){this.map=wx.createMapContext('citymap',this);this.paint(true)},
  onHide(){
   this.visible=false;this.privacyDeny();
+  if(this.data.showAmap)this.closeAmap();
   if(this.data.phase==='recording'||this.data.phase==='locating'){
    this.stopGPS();this.setData({phase:'paused',status:'切离小程序已暂停；回到这里请点继续。'});
   }
@@ -144,7 +146,7 @@ Page({
   const title=this.current?(this.current.endedAt?'草稿待保存':'正在漫步'):this.selected?this.selected.title:'足迹地图';
   const subtitle=this.current?this.current.points.length+' 个定位点 · '+this.current.pins.length+' 处标记':this.selected?(this.selected.id==='demo'?'演示路线，不会计入足迹。':time(this.selected.startedAt)):walks.length?'你的路线已叠在这张地图上。':'开始一次没有目的地的散步。';
   const distance=routes.reduce((a,w)=>a+w.distance,0);
-  this.setData({...(fit&&layer.fit[0]?{lng:layer.fit[0].longitude,lat:layer.fit[0].latitude}:{}),lines:layer.lines,markers:layer.markers,title,subtitle,km:km(distance),count:walks.length,walks,centerReady:!!last,picked:!!this.selected},()=>{
+  this.setData({...(fit&&layer.fit[0]?{lng:layer.fit[0].longitude,lat:layer.fit[0].latitude}:{}),lines:layer.lines,markers:layer.markers,title,subtitle,km:km(distance),count:walks.length,walks,centerReady:!!last,picked:!!this.selected,demoSelected:this.selected?.id==='demo'},()=>{
    if(fit&&this.data.tab==='map'){
     this.map=wx.createMapContext('citymap',this);
     if(layer.fit.length===1){const p=layer.fit[0];this.map.moveToLocation({longitude:p.longitude,latitude:p.latitude,fail:()=>{}})}
@@ -189,7 +191,19 @@ Page({
    this.setData({showAmap:true,amapPath:amapSnapshotEndpoint+'?r='+encodeURIComponent(r)});
   });
  },
- closeAmap(){this.setData({showAmap:false,amapPath:''})},
+ async amapCloudDemo(){
+  if(!this.alive||!this.visible||!this.selected||this.selected.id!=='demo'||this.data.showAmap)return;
+  const ticket=this.amapTicket=(this.amapTicket||0)+1;
+  this.setData({showAmap:true,amapPath:'',amapError:'',amapLoading:true});
+  const {path,code}=await amapCloud.renderDemo();
+  if(!this.alive||!this.visible||this.amapTicket!==ticket){amapCloud.remove(path);return}
+  this.amapLocalPath=path;
+  this.setData({amapPath:path||'',amapError:code||'',amapLoading:false});
+ },
+ closeAmap(){
+  this.amapTicket=(this.amapTicket||0)+1;amapCloud.remove(this.amapLocalPath);this.amapLocalPath='';
+  this.setData({showAmap:false,amapPath:'',amapError:'',amapLoading:false});
+ },
  failAmap(){this.closeAmap();toast('高德预览暂不可用')},
  noop(){}
 });

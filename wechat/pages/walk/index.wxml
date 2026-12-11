@@ -24,6 +24,7 @@
    <view class="row">
     <button wx:if="{{phase === 'idle' && !count}}" class="plain" bindtap="showDemo">{{picked ? '退出示例' : '先看示例'}}</button>
     <button wx:if="{{phase === 'idle' && picked && count}}" class="plain" bindtap="all">查看全部足迹</button>
+    <button wx:if="{{hasAmapCloud && phase === 'idle' && demoSelected}}" class="plain" bindtap="amapCloudDemo">高德静态预览 · 示例</button>
     <button wx:if="{{hasAmap && phase === 'idle' && (picked || count)}}" class="plain" bindtap="amapSnapshot">高德静态预览</button>
    </view>
    <text class="muted caption">只在前台录制。离开小程序后暂停，回来可续录。</text>
@@ -74,6 +75,8 @@
 </view></view>
 <view wx:if="{{showAmap}}" class="scrim"><view class="sheet">
  <text class="eyebrow">AMAP</text><text class="title">高德静态路线预览</text>
- <image class="amap-image" src="{{amapPath}}" mode="widthFix" binderror="failAmap"/>
+ <text wx:if="{{amapLoading}}" class="muted note">正在请求高德示例图…</text>
+ <text wx:if="{{amapError}}" class="muted note">暂未出图（{{amapError}}）。现有地图和足迹不受影响。</text>
+ <image wx:if="{{amapPath}}" class="amap-image" src="{{amapPath}}" mode="widthFix" binderror="failAmap"/>
  <button class="secondary" bindtap="closeAmap">关闭</button>
 </view></view>
