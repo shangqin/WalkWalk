@@ -41,6 +41,7 @@
   <button class="{{tab === 'history' ? 'active' : 'plain'}}" data-tab="history" bindtap="setTab">▤ 足迹</button>
  </view>
  <text class="muted footer caption">足迹保存在本机，不与网页版自动同步。</text>
+ <button class="plain" bindtap="privacyPolicy">隐私保护指引</button>
 </view>
 
 <view wx:if="{{editor}}" class="scrim" catchtouchmove="noop"><view class="sheet">

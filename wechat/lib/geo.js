@@ -27,7 +27,8 @@ function privacyTrim(points,size=150){
 }
 
 const COLORS=['#b04d31','#245b45','#656198','#216a70','#946828'];
-const MAX_WALK_POINTS=12000;
+// Keep even long drafts under the 1 MB per-key limit.
+const MAX_WALK_POINTS=6500;
 const point=p=>({longitude:p.lng,latitude:p.lat});
 function sample(points,max){
  if(points.length<=max)return points;
