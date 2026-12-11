@@ -66,3 +66,19 @@ test('optional AMap only accepts bounded routes and refuses unconfigured request
  const res=await mod.default.fetch(new Request('https://example.com/amap/snapshot?r='+r),{});
  assert.equal(res.status,503);
 });
+test('AMap snapshot sets a bounded viewport and returns only sanitized upstream error codes',async()=>{
+ const {default:worker,parseRoute,viewport}=await import('../../proxy/wechat-static.js');
+ const r=geo.encodeShare(geo.demo());const map=viewport(parseRoute(r));
+ assert.match(map.location,/^121\.[0-9]{5},31\.[0-9]{5}$/);
+ assert.ok(Number(map.zoom)>=1&&Number(map.zoom)<=17);
+ const before=global.fetch;
+ global.fetch=async u=>{
+  assert.equal(u.hostname,'restapi.amap.com');assert.equal(u.pathname,'/v3/staticmap');
+  assert.equal(u.searchParams.get('location'),map.location);assert.equal(u.searchParams.get('zoom'),map.zoom);
+  return Response.json({infocode:'10005',info:'sample unsafe diagnostic; not public',key:'never-return'});
+ };
+ try{
+  const ans=await worker.fetch(new Request('https://example.com/amap/snapshot?r='+r),{AMAP_STATIC_KEY:'private-value',WX_SNAPSHOT_LIMIT:{limit:async()=>({success:true})}});
+  assert.equal(ans.status,502);assert.equal(await ans.text(),'AMap API error 10005');assert.match(ans.headers.get('cache-control'),/no-store/);
+ }finally{global.fetch=before}
+});

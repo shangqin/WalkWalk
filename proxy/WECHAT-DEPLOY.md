@@ -24,3 +24,7 @@ npx wrangler secret put AMAP_STATIC_KEY
 3. 在首页点「先看示例 → 高德静态预览 → 确认」，验证图片。只有用户明确点击同意才会把简化、隐去首尾后的坐标发给该服务。未经验证不要用私人散步路线排查。
 
 官方参考：[高德静态地图](https://lbs.amap.com/api/webservice/guide/api/staticmaps/) · [Cloudflare Secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [Cloudflare Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)。
+
+### 排查 502
+
+新版代理只返回高德数字错误码、上游 HTTP 状态或超时提示，不返回密钥、原始错误正文或请求坐标。参见[高德错误码](https://lbs.amap.com/api/webservice/guide/tools/info/)。例如，10001 指向 Key 有效性；10005 指向 IP 白名单；10009 指向 Key 的平台类型。遇到限制先核对 Key 或服务端出口配置，不在聊天中发密钥。

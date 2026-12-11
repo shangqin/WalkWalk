@@ -13,6 +13,29 @@ export function parseRoute(raw){
  }));
  return groups.length<=6&&total<=18&&groups.every(s=>s.length>=2&&s.every(Boolean))?groups.slice(0,4):null;
 }
+// Keep the route comfortably inside the preview even when the upstream auto-fit
+// is unavailable. AMap requires a zoom between 1 and 17.
+export function viewport(segments){
+ const points=segments.flat(), lat=p=>Math.max(-85,Math.min(85,p.lat));
+ const center=(values)=>(Math.min(...values)+Math.max(...values))/2;
+ const latitudes=points.map(lat),longitudes=points.map(p=>p.lng);
+ const y=x=>Math.asinh(Math.tan(x*Math.PI/180))/(2*Math.PI);
+ const ys=latitudes.map(y);
+ const h=Math.max(...ys)-Math.min(...ys);
+ const w=(Math.max(...longitudes)-Math.min(...longitudes))/360;
+ const zoom=Math.max(1,Math.min(17,Math.floor(Math.log2(Math.min(440/(256*Math.max(w,1e-9)),310/(256*Math.max(h,1e-9)))))));
+ return {location:center(longitudes).toFixed(5)+','+center(latitudes).toFixed(5),zoom:String(zoom)};
+}
+async function upstreamError(response,type){
+ if(/json/i.test(type)){
+  try{
+   const record=await response.json();
+   const code=String(record?.infocode??'');
+   if(/^[1-3][0-9]{4}$/.test(code))return reply('AMap API error '+code,502);
+  }catch{/* do not surface raw upstream content */}
+ }
+ return reply('AMap did not return an image (HTTP '+response.status+')',502);
+}
 export default {async fetch(request,env){
  const url=new URL(request.url);
  if(request.method!=='GET'||url.pathname!=='/amap/snapshot')return reply('Not found',404);
@@ -23,13 +46,15 @@ export default {async fetch(request,env){
   const limit=await env.WX_SNAPSHOT_LIMIT.limit({key:ip});
   if(!limit.success)return reply('Too many requests',429);
   const upstream=new URL('https://restapi.amap.com/v3/staticmap');
+  const map=viewport(segments);
+  upstream.searchParams.set('location',map.location);upstream.searchParams.set('zoom',map.zoom);
   upstream.searchParams.set('size','560*430');upstream.searchParams.set('scale','1');
   upstream.searchParams.set('paths',segments.map(s=>'7,0xB04D31,1,,:'
    +s.map(p=>p.lng.toFixed(5)+','+p.lat.toFixed(5)).join(';')).join('|'));
   upstream.searchParams.set('key',env.AMAP_STATIC_KEY);
-  const response=await fetch(upstream,{redirect:'error',cache:'no-store'});
+  const response=await fetch(upstream,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
   const type=response.headers.get('Content-Type')||'';
-  if(!response.ok||!/^image\/(png|jpeg)(?:;|$)/i.test(type))return reply('Map unavailable',502);
+  if(!response.ok||!/^image\/(png|jpeg)(?:;|$)/i.test(type))return upstreamError(response,type);
   return reply(response.body,200,type);
- }catch(e){return reply('Map unavailable',502)}
+ }catch(e){return reply(e?.name==='TimeoutError'?'AMap request timed out':'AMap request could not complete',502)}
 }};
